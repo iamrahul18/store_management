@@ -1,5 +1,5 @@
 from bson.objectid import ObjectId
-from app.db_client import db   # Adjust import based on your project structure
+from app.db_client import db
 
 class OrderModel:
 

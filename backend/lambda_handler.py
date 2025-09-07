@@ -1,7 +1,5 @@
 import json
 from urllib.parse import unquote
-
-
 from app.routes.admin_routes import (
     get_all_products,
     create_product,
@@ -13,32 +11,27 @@ from app.routes.admin_routes import (
     update_order,
     delete_order,
 )
-
-
 from app.routes.user_routes import (
     list_products,
     product_detail,
     create_order_user,
 )
 
-
 def response(status_code, body):
     return {
         "statusCode": status_code,
         "headers": {
             "Content-Type": "application/json",
-            "Access-Control-Allow-Origin": "*",            # Allow all origins (use specific domain in prod)
+            "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
         },
         "body": json.dumps(body),
     }
 
-
 def lambda_handler(event, context):
     print("Received event:", json.dumps(event))
 
-    # Handle preflight OPTIONS request for CORS
     if event.get("httpMethod", "") == "OPTIONS":
         return {
             "statusCode": 200,
@@ -52,19 +45,15 @@ def lambda_handler(event, context):
 
     http_method = event.get("httpMethod", "")
     raw_path = event.get("rawPath") or event.get("path", "")
-
-    # Remove stage prefix if present (e.g., /live, /$default)
     stage_prefixes = ["/live", "/$default"]
     for prefix in stage_prefixes:
         if raw_path.startswith(prefix):
             raw_path = raw_path[len(prefix):] or "/"
 
     path = raw_path[:-1] if raw_path.endswith("/") and len(raw_path) > 1 else raw_path
-
-    # Get path params if present
     path_params = event.get("pathParameters") or {}
     resource_id = path_params.get("id")
-    
+
     print("DEBUG: path =", path)
     print("DEBUG: resource_id =", resource_id)
 
@@ -77,18 +66,17 @@ def lambda_handler(event, context):
     except Exception:
         return response(400, {"error": "Invalid JSON body"})
 
-    # Home check
+    # Home endpoint
     if path == "/" and http_method == "GET":
         return response(200, {"message": "Flask Order & Product API is running"})
 
-    # Admin routes
+    # Admin routes: products
     if path == "/admin/products":
         if http_method == "GET":
             return response(200, get_all_products())
         if http_method == "POST":
             return response(201, create_product(json_body))
 
-    # Single product by ID (GET, PUT, DELETE)
     if path.startswith("/products/"):
         product_id = path.split("/products/")[1] if not resource_id else resource_id
         if http_method == "GET":
@@ -98,7 +86,6 @@ def lambda_handler(event, context):
         if http_method == "DELETE":
             return response(*delete_product(product_id))
 
-    # Admin product by ID for admin routes
     if path.startswith("/admin/products/"):
         product_id = path.split("/admin/products/")[1] if not resource_id else resource_id
         if http_method == "GET":
@@ -108,6 +95,7 @@ def lambda_handler(event, context):
         if http_method == "DELETE":
             return response(*delete_product(product_id))
 
+    # Admin routes: orders
     if path == "/admin/orders":
         if http_method == "GET":
             return response(200, get_all_orders())
@@ -121,9 +109,8 @@ def lambda_handler(event, context):
             return response(*delete_order(resource_id))
 
     # User routes
-    if path == "/products":
-        if http_method == "GET":
-            return response(200, list_products())
+    if path == "/products" and http_method == "GET":
+        return response(200, list_products())
 
     if path == "/orders" and http_method == "POST":
         return response(201, create_order_user(json_body))
